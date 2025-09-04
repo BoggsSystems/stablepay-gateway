@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://api.stablepay.com/schemas/webhooks/payment-succeeded.json",
+  "title": "Payment Succeeded Event",
+  "type": "object",
+  "required": ["id", "type", "created", "data"],
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "type": {
+      "type": "string",
+      "const": "payment_succeeded"
+    },
+    "created": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "livemode": {
+      "type": "boolean"
+    },
+    "api_version": {
+      "type": "string"
+    },
+    "data": {
+      "type": "object",
+      "required": ["payment_intent"],
+      "properties": {
+        "payment_intent": {
+          "$ref": "#/$defs/payment_intent"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "payment_intent": {
+      "type": "object",
+      "required": ["id", "merchant_id", "order_id", "amount", "currency", "chain", "status", "address", "tx_hash", "confirmations", "created_at"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "merchant_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "order_id": {
+          "type": "string"
+        },
+        "amount": {
+          "type": "string",
+          "pattern": "^\\d+(\\.\\d{1,6})?$"
+        },
+        "currency": {
+          "type": "string",
+          "enum": ["USDC", "USDT"]
+        },
+        "chain": {
+          "type": "string",
+          "enum": ["polygon"]
+        },
+        "status": {
+          "type": "string",
+          "const": "succeeded"
+        },
+        "tx_hash": {
+          "type": "string",
+          "pattern": "^0x[a-fA-F0-9]{64}$"
+        },
+        "address": {
+          "type": "string",
+          "pattern": "^0x[a-fA-F0-9]{40}$"
+        },
+        "confirmations": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "metadata": {
+          "type": ["object", "null"],
+          "additionalProperties": true
+        }
+      }
+    }
+  }
+}

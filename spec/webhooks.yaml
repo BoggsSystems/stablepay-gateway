@@ -1,0 +1,153 @@
+openapi: 3.1.0
+info:
+  title: StablePay Gateway Webhooks
+  description: Outbound webhook events from StablePay Gateway
+  version: 1.0.0
+
+paths: {}
+
+components:
+  schemas:
+    WebhookEvent:
+      type: object
+      required:
+        - id
+        - type
+        - created
+        - data
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Unique identifier for the event
+        type:
+          type: string
+          enum: [payment_pending, payment_succeeded, payment_settled, refund_processed]
+          description: The type of event
+        created:
+          type: string
+          format: date-time
+          description: When the event was created
+        data:
+          type: object
+          description: Event-specific data
+        livemode:
+          type: boolean
+          description: Whether this event is from livemode or testmode
+        api_version:
+          type: string
+          description: API version when the event was created
+
+    PaymentPendingEvent:
+      allOf:
+        - $ref: '#/components/schemas/WebhookEvent'
+        - type: object
+          properties:
+            type:
+              type: string
+              enum: [payment_pending]
+            data:
+              $ref: '#/components/schemas/PaymentEventData'
+
+    PaymentSucceededEvent:
+      allOf:
+        - $ref: '#/components/schemas/WebhookEvent'
+        - type: object
+          properties:
+            type:
+              type: string
+              enum: [payment_succeeded]
+            data:
+              $ref: '#/components/schemas/PaymentEventData'
+
+    PaymentSettledEvent:
+      allOf:
+        - $ref: '#/components/schemas/WebhookEvent'
+        - type: object
+          properties:
+            type:
+              type: string
+              enum: [payment_settled]
+            data:
+              $ref: '#/components/schemas/PaymentEventData'
+
+    RefundProcessedEvent:
+      allOf:
+        - $ref: '#/components/schemas/WebhookEvent'
+        - type: object
+          properties:
+            type:
+              type: string
+              enum: [refund_processed]
+            data:
+              $ref: '#/components/schemas/RefundEventData'
+
+    PaymentEventData:
+      type: object
+      required:
+        - payment_intent
+      properties:
+        payment_intent:
+          type: object
+          properties:
+            id:
+              type: string
+              format: uuid
+            merchant_id:
+              type: string
+              format: uuid
+            order_id:
+              type: string
+            amount:
+              type: string
+            currency:
+              type: string
+            chain:
+              type: string
+            status:
+              type: string
+              enum: [pending, succeeded, settled, refunded]
+            tx_hash:
+              type: string
+              nullable: true
+            address:
+              type: string
+            confirmations:
+              type: integer
+            created_at:
+              type: string
+              format: date-time
+            metadata:
+              type: object
+              additionalProperties: true
+
+    RefundEventData:
+      type: object
+      required:
+        - refund
+      properties:
+        refund:
+          type: object
+          properties:
+            id:
+              type: string
+              format: uuid
+            intent_id:
+              type: string
+              format: uuid
+            amount:
+              type: string
+            currency:
+              type: string
+            status:
+              type: string
+              enum: [pending, processing, succeeded, failed]
+            refund_tx_hash:
+              type: string
+              nullable: true
+            reason:
+              type: string
+              nullable: true
+            created_at:
+              type: string
+              format: date-time

@@ -1,0 +1,124 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-stablepay}
+      POSTGRES_USER: ${POSTGRES_USER:-spg}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-spgpass}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-spg}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  mock-rpc:
+    image: node:20-alpine
+    working_dir: /app
+    ports:
+      - "8545:8545"
+    command: >
+      sh -c "
+        cat > server.js << 'EOF'
+        const http = require('http');
+        const server = http.createServer((req, res) => {
+          res.setHeader('Content-Type', 'application/json');
+          if (req.method === 'POST') {
+            let body = '';
+            req.on('data', chunk => body += chunk);
+            req.on('end', () => {
+              try {
+                const request = JSON.parse(body);
+                console.log('Mock RPC request:', request.method);
+                res.writeHead(200);
+                res.end(JSON.stringify({
+                  jsonrpc: '2.0',
+                  id: request.id,
+                  result: request.method === 'eth_getLogs' ? [
+                    {
+                      address: '0xMockUsdc',
+                      topics: ['0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef'],
+                      data: '0x00000000000000000000000000000000000000000000000000000000000186a0',
+                      blockNumber: '0x123456',
+                      transactionHash: '0x1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef'
+                    }
+                  ] : '0x123456'
+                }));
+              } catch (e) {
+                res.writeHead(400);
+                res.end('Invalid JSON');
+              }
+            });
+          } else {
+            res.writeHead(404);
+            res.end('Not found');
+          }
+        });
+        server.listen(8545, '0.0.0.0', () => console.log('Mock RPC server running on port 8545'));
+        EOF
+        node server.js
+      "
+
+  api:
+    build:
+      context: ../../
+      dockerfile: infra/docker/api.Dockerfile
+    ports:
+      - "8080:8080"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ASPNETCORE_URLS=http://+:8080
+      - ConnectionStrings__DefaultConnection=Host=postgres;Database=${POSTGRES_DB:-stablepay};Username=${POSTGRES_USER:-spg};Password=${POSTGRES_PASSWORD:-spgpass}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  checkout:
+    build:
+      context: ../../
+      dockerfile: infra/docker/checkout.Dockerfile
+    ports:
+      - "3010:3000"
+    environment:
+      - NEXT_PUBLIC_API_BASE_URL=http://localhost:8080
+    depends_on:
+      - api
+
+  merchant-dashboard:
+    build:
+      context: ../../
+      dockerfile: infra/docker/merchant-dashboard.Dockerfile
+    ports:
+      - "3020:3000"
+    environment:
+      - NEXT_PUBLIC_API_BASE_URL=http://localhost:8080
+    depends_on:
+      - api
+
+volumes:
+  postgres_data:
+  redis_data:

@@ -1,0 +1,24 @@
+{
+  "name": "@stablepay/api-client",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Generated API client for StablePay Gateway",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist/**/*"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "lint": "eslint src/**/*.{ts,tsx}",
+    "typecheck": "tsc --noEmit",
+    "generate": "openapi-typescript ../../spec/openapi.yaml -o src/types.ts"
+  },
+  "devDependencies": {
+    "@stablepay/config": "workspace:*",
+    "typescript": "^5.0.0",
+    "eslint": "^8.0.0",
+    "openapi-typescript": "^7.0.0"
+  }
+}

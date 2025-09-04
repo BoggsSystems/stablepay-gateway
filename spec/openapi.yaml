@@ -1,0 +1,322 @@
+openapi: 3.1.0
+info:
+  title: StablePay Gateway API
+  description: Crypto payments gateway for merchants
+  version: 1.0.0
+  contact:
+    name: StablePay Support
+    email: support@stablepay.com
+
+servers:
+  - url: http://localhost:8080
+    description: Development server
+  - url: https://api.stablepay.com
+    description: Production server
+
+paths:
+  /v1/payment-intents:
+    post:
+      summary: Create a payment intent
+      description: Creates a new payment intent for a merchant
+      operationId: createPaymentIntent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePaymentIntentRequest'
+      responses:
+        '201':
+          description: Payment intent created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentIntent'
+        '400':
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '401':
+          description: Unauthorized
+        '422':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationProblemDetails'
+
+  /v1/payment-intents/{id}:
+    get:
+      summary: Get payment intent
+      description: Retrieves a payment intent by ID
+      operationId: getPaymentIntent
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          example: "550e8400-e29b-41d4-a716-446655440000"
+      responses:
+        '200':
+          description: Payment intent found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentIntentDetails'
+        '404':
+          description: Payment intent not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+
+  /v1/refunds:
+    post:
+      summary: Create a refund
+      description: Creates a refund for a payment intent
+      operationId: createRefund
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateRefundRequest'
+      responses:
+        '201':
+          description: Refund created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Refund'
+        '400':
+          description: Bad request
+        '404':
+          description: Payment intent not found
+
+  /health:
+    get:
+      summary: Health check
+      description: Returns the health status of the API
+      operationId: healthCheck
+      responses:
+        '200':
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: "healthy"
+                  timestamp:
+                    type: string
+                    format: date-time
+
+components:
+  schemas:
+    CreatePaymentIntentRequest:
+      type: object
+      required:
+        - merchantId
+        - orderId
+        - amount
+        - currency
+        - chain
+      properties:
+        merchantId:
+          type: string
+          format: uuid
+          description: The merchant's unique identifier
+          example: "550e8400-e29b-41d4-a716-446655440000"
+        orderId:
+          type: string
+          description: The merchant's order identifier
+          example: "order_12345"
+        amount:
+          type: string
+          pattern: '^\d+(\.\d{1,6})?$'
+          description: Payment amount as a decimal string
+          example: "100.50"
+        currency:
+          type: string
+          enum: [USDC, USDT]
+          description: Payment currency
+          example: "USDC"
+        chain:
+          $ref: '#/components/schemas/Chain'
+        expiresAt:
+          type: string
+          format: date-time
+          description: Optional expiration time for the payment intent
+        metadata:
+          type: object
+          additionalProperties: true
+          description: Optional metadata for the payment
+
+    PaymentIntent:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: "550e8400-e29b-41d4-a716-446655440000"
+        address:
+          type: string
+          pattern: '^0x[a-fA-F0-9]{40}$'
+          description: Deposit address for the payment
+          example: "0x742d35Cc6A4B5E65E54a5B4A5E65E54a5B4A5E6"
+        amount:
+          type: string
+          example: "100.50"
+        currency:
+          type: string
+          enum: [USDC, USDT]
+        chain:
+          $ref: '#/components/schemas/Chain'
+        expiresAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+
+    PaymentIntentDetails:
+      allOf:
+        - $ref: '#/components/schemas/PaymentIntent'
+        - type: object
+          properties:
+            status:
+              $ref: '#/components/schemas/PaymentStatus'
+            txHash:
+              type: string
+              nullable: true
+              pattern: '^0x[a-fA-F0-9]{64}$'
+              description: Transaction hash when payment is confirmed
+              example: "0x1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef"
+            settlementStatus:
+              $ref: '#/components/schemas/SettlementStatus'
+            confirmations:
+              type: integer
+              minimum: 0
+              description: Number of confirmations for the transaction
+            requiredConfirmations:
+              type: integer
+              minimum: 1
+              description: Required confirmations for settlement
+
+    CreateRefundRequest:
+      type: object
+      required:
+        - intentId
+        - amount
+        - currency
+      properties:
+        intentId:
+          type: string
+          format: uuid
+          description: Payment intent ID to refund
+        amount:
+          type: string
+          pattern: '^\d+(\.\d{1,6})?$'
+          description: Refund amount
+        currency:
+          type: string
+          enum: [USDC, USDT]
+        reason:
+          type: string
+          maxLength: 500
+          description: Optional reason for refund
+
+    Refund:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        intentId:
+          type: string
+          format: uuid
+        amount:
+          type: string
+        currency:
+          type: string
+          enum: [USDC, USDT]
+        status:
+          type: string
+          enum: [pending, processing, succeeded, failed]
+        refundTxHash:
+          type: string
+          nullable: true
+          pattern: '^0x[a-fA-F0-9]{64}$'
+        reason:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+
+    Chain:
+      type: string
+      enum: [polygon]
+      description: Supported blockchain networks
+      example: "polygon"
+
+    PaymentStatus:
+      type: string
+      enum: [pending, succeeded, settled, refunded]
+      description: Current status of the payment
+      example: "pending"
+
+    SettlementStatus:
+      type: string
+      enum: [none, pending_fiat, paid_out]
+      description: Settlement status for merchant payouts
+      example: "none"
+
+    ProblemDetails:
+      type: object
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+          format: uri
+
+    ValidationProblemDetails:
+      allOf:
+        - $ref: '#/components/schemas/ProblemDetails'
+        - type: object
+          properties:
+            errors:
+              type: object
+              additionalProperties:
+                type: array
+                items:
+                  type: string
+
+  securitySchemes:
+    ApiKey:
+      type: apiKey
+      in: header
+      name: X-API-Key
+    
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+security:
+  - ApiKey: []
+  - BearerAuth: []
